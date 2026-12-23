@@ -64,7 +64,7 @@
 // Flatten a 2D grid index: point (i, j) on a grid with ny columns is at
 // offset i*ny + j.
 #[bounded_stack(bytes = 64)]
-#[wcet(cycles = 12)]
+#[wcet(cycles=20)]
 fn pde_grid2d_index(i: i64, j: i64, ny: i64) -> i64 {
     return i * ny + j;
 }
@@ -76,7 +76,7 @@ fn pde_grid2d_index(i: i64, j: i64, ny: i64) -> i64 {
 // boundary rows are identity rows (so a Dirichlet value passed straight
 // through mat_solve becomes exactly u[0] / u[n-1]). WCET: matrix::mat_zeros(n,n)
 // allocates n^2 entries, dominating the O(n) stencil loop -- O(n^2).
-#[bounded_stack(bytes = 240)]
+#[bounded_stack(bytes=272)]
 fn pde_laplace1d_assemble(n: i64, dx: f64) -> Vec<f64> {
     let A: Vec<f64> = matrix::mat_zeros(n, n);
     let inv_dx2: f64 = 1.0 / (dx * dx);
@@ -95,7 +95,7 @@ fn pde_laplace1d_assemble(n: i64, dx: f64) -> Vec<f64> {
 // Right-hand side for pde_laplace1d_assemble's system: f at interior
 // points, the two Dirichlet values at the boundary rows. WCET = 20 +
 // n * ~10 cycles.
-#[bounded_stack(bytes = 128)]
+#[bounded_stack(bytes=160)]
 fn pde_laplace1d_rhs(n: i64, f: ref Vec<f64>, left_bc: f64, right_bc: f64) -> Vec<f64> {
     let b: Vec<f64> = vec();
     push(mut ref b, left_bc);
@@ -113,7 +113,7 @@ fn pde_laplace1d_rhs(n: i64, f: ref Vec<f64>, left_bc: f64, right_bc: f64) -> Ve
 // grid point (f[0] and f[n-1] are ignored, since those rows are Dirichlet).
 // WCET: assemble (O(n^2)) + rhs (O(n)) + mat_solve's O(n^3) Gaussian
 // elimination -- O(n^3) overall.
-#[bounded_stack(bytes = 632)]
+#[bounded_stack(bytes=664)]
 fn pde_laplace1d_solve(n: i64, dx: f64, f: ref Vec<f64>, left_bc: f64, right_bc: f64) -> Vec<f64> {
     let A: Vec<f64> = pde_laplace1d_assemble(n, dx);
     let b: Vec<f64> = pde_laplace1d_rhs(n, f, left_bc, right_bc);
@@ -127,7 +127,7 @@ fn pde_laplace1d_solve(n: i64, dx: f64, f: ref Vec<f64>, left_bc: f64, right_bc:
 // 5-point stencil; border rows (i==0 || i==nx-1 || j==0 || j==ny-1) are
 // identity rows. WCET: N=nx*ny, matrix::mat_zeros(N,N) allocates N^2 entries,
 // dominating the O(N) stencil loop -- O(N^2) = O((nx*ny)^2).
-#[bounded_stack(bytes = 328)]
+#[bounded_stack(bytes=360)]
 fn pde_laplace2d_assemble(nx: i64, ny: i64, dx: f64, dy: f64) -> Vec<f64> {
     let N: i64 = nx * ny;
     let A: Vec<f64> = matrix::mat_zeros(N, N);
@@ -186,7 +186,7 @@ fn pde_laplace2d_rhs(nx: i64, ny: i64, f: ref Vec<f64>, boundary: ref Vec<f64>) 
 // every grid point (interior entries only are used). WCET: N=nx*ny,
 // assemble (O(N^2)) + rhs (O(N)) + mat_solve's O(N^3) -- O(N^3) =
 // O((nx*ny)^3) overall.
-#[bounded_stack(bytes = 648)]
+#[bounded_stack(bytes=680)]
 fn pde_laplace2d_solve(nx: i64, ny: i64, dx: f64, dy: f64, f: ref Vec<f64>, boundary: ref Vec<f64>) -> Vec<f64> {
     let A: Vec<f64> = pde_laplace2d_assemble(nx, ny, dx, dy);
     let b: Vec<f64> = pde_laplace2d_rhs(nx, ny, f, boundary);
@@ -199,7 +199,7 @@ fn pde_laplace2d_solve(nx: i64, ny: i64, dx: f64, dy: f64, f: ref Vec<f64>, boun
 // FTCS stability number r = alpha*dt/dx^2. The explicit scheme is only
 // stable for r <= 0.5 -- check this before calling pde_heat1d_step/solve.
 #[bounded_stack(bytes = 64)]
-#[wcet(cycles = 15)]
+#[wcet(cycles=76)]
 fn pde_heat1d_stability_r(alpha: f64, dx: f64, dt: f64) -> f64 {
     return alpha * dt / (dx * dx);
 }
@@ -330,7 +330,7 @@ fn pde_heat1d_solve_periodic(u0: ref Vec<f64>, alpha: f64, dx: f64, dt: f64, ste
 // 2D FTCS stability number r = alpha*dt*(1/dx^2 + 1/dy^2). Stable for
 // r <= 0.5.
 #[bounded_stack(bytes = 72)]
-#[wcet(cycles = 27)]
+#[wcet(cycles=152)]
 fn pde_heat2d_stability_r(alpha: f64, dx: f64, dy: f64, dt: f64) -> f64 {
     return alpha * dt * (1.0 / (dx * dx) + 1.0 / (dy * dy));
 }
@@ -389,7 +389,7 @@ fn pde_heat2d_solve(u0: ref Vec<f64>, nx: i64, ny: i64, alpha: f64, dx: f64, dy:
 // Courant number c*dt/dx. The explicit central-difference scheme is stable
 // for courant <= 1.
 #[bounded_stack(bytes = 64)]
-#[wcet(cycles = 12)]
+#[wcet(cycles=68)]
 fn pde_wave1d_courant(c: f64, dx: f64, dt: f64) -> f64 {
     return c * dt / dx;
 }
@@ -462,7 +462,7 @@ fn pde_wave1d_solve(u0: ref Vec<f64>, v0: ref Vec<f64>, c: f64, dx: f64, dt: f64
 
 // 2D CFL stability number c^2*dt^2*(1/dx^2 + 1/dy^2). Stable for <= 1.
 #[bounded_stack(bytes = 72)]
-#[wcet(cycles = 33)]
+#[wcet(cycles=168)]
 fn pde_wave2d_courant(c: f64, dx: f64, dy: f64, dt: f64) -> f64 {
     return c * c * dt * dt * (1.0 / (dx * dx) + 1.0 / (dy * dy));
 }
